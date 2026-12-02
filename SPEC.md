@@ -50,7 +50,8 @@ No SSH: access through SSM Session Manager.
 - Search: langchain-tavily (TavilySearch), max_results=5, search_depth="basic"
 - Frontend: one static index.html + vanilla JS (no build step), served by FastAPI
 - Packaging: Dockerfile (python slim, non-root user) + docker-compose.yml (app + caddy)
-- Infra: Terraform (AWS provider), region ap-south-1; tag every resource Company=pandrium, Project=pandrium-scout
+- Infra: Terraform (AWS provider), region ap-southeast-2 (Sydney: the AWS Free-plan project is
+  single-region and was created there; Mumbai would need an account upgrade = no spend limit); tag every resource Company=pandrium, Project=pandrium-scout
 
 ## 5. Agent system prompt (starting point)
 You are a helpful assistant. Use the web_search tool only when the question needs current or

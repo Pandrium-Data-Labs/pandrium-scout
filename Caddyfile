@@ -1,0 +1,31 @@
+# Caddy: the public entry point. Forwards every request to the Scout app container.
+# SITE_ADDRESS comes from docker-compose: http://localhost locally; in Phase 4 a real
+# hostname like 13-233-1-2.sslip.io, for which Caddy gets a Let's Encrypt certificate automatically.
+
+{$SITE_ADDRESS} {
+	# Compress page assets, but NOT the chat stream (text/event-stream must flow token by token).
+	encode {
+		gzip
+		zstd
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type text/javascript*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+			header Content-Type image/svg+xml*
+		}
+	}
+
+	reverse_proxy app:8000 {
+		# Send each streamed token to the browser immediately instead of buffering.
+		flush_interval -1
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

@@ -1,0 +1,17 @@
+# AWS overrides, layered on top of docker-compose.yml by infra/user_data.sh:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+# SITE_ADDRESS (e.g. 13-233-1-2.sslip.io) comes from the server's .env, written at boot.
+# A bare hostname (no http://) makes Caddy get a Let's Encrypt certificate and redirect 80 -> 443.
+
+services:
+  app:
+    environment:
+      ALLOWED_ORIGINS: '["https://${SITE_ADDRESS}"]'
+    volumes:
+      - /data/scout:/data            # the separate EBS volume: chats survive instance replacement
+
+  caddy:
+    ports:
+      - "443:443"                    # added to the 80:80 from docker-compose.yml
+    volumes:
+      - /data/caddy:/data            # keep TLS certs too (no re-issuing on every redeploy)

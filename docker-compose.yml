@@ -1,0 +1,53 @@
+# Pandrium Scout: two containers on a private network.
+#   browser -> caddy (port 80, public) -> app (port 8000, private) -> Groq / Tavily
+#
+# Run:   docker compose up --build -d
+# Stop:  docker compose down            (chats survive: they're in the scout-data volume)
+# Wipe:  docker compose down -v         (also deletes the volumes = all chats)
+
+name: pandrium-scout
+
+services:
+  app:
+    build: .
+    image: pandrium-scout:latest
+    # Keys are injected at runtime from .env (never copied into the image).
+    # In Phase 4 this file is written from AWS SSM Parameter Store instead.
+    env_file: .env
+    environment:
+      DB_PATH: /data/scout.db
+      # Browsers reach us through Caddy on port 80 now, so that's "our own site".
+      ALLOWED_ORIGINS: '["http://localhost", "http://127.0.0.1"]'
+    volumes:
+      - scout-data:/data          # SQLite DB lives here and survives container rebuilds
+    expose:
+      - "8000"                    # reachable by caddy only; NOT published to your PC
+    # Hardening: read-only filesystem (except /data and /tmp), no extra Linux privileges.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"                   # Phase 4 adds 443 for HTTPS
+    environment:
+      # Locally plain http://localhost. In Phase 4: <elastic-ip-with-dashes>.sslip.io (auto HTTPS).
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data          # TLS certificates (Phase 4)
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy   # wait until /healthz answers
+    restart: unless-stopped
+
+volumes:
+  scout-data:
+  caddy-data:
+  caddy-config:
