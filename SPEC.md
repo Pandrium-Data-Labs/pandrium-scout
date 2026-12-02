@@ -76,13 +76,18 @@ say so rather than guessing.
 ## 7. Repo layout
 pandrium-scout/
   app/
-    main.py          # FastAPI: /, /api/chat (SSE), /healthz; rate limit; validation
+    main.py          # FastAPI: /api/chat (SSE), /api/chats, /healthz, serves frontend/dist; rate limit; validation
     agent.py         # LangGraph graph
     config.py        # settings from env
-    static/index.html
+    files.py         # attachment validation + text extraction (in memory)
+    limits.py        # rate limit (5 per 2 min per IP), search-paused status
+    db.py            # chats table (SQLite)
+  frontend/          # Vite + React + TypeScript + Tailwind + shadcn/ui (replaces app/static/index.html)
+  data/              # local SQLite DB (git-ignored)
   tests/
     eval_questions.md
-    test_api.py
+    run_evals.py     # 10 evals, OFF unless RUN_EVALS=true (calls Groq + Tavily)
+    evals/fixtures/  # test files for the file + prompt-injection evals
   Dockerfile
   docker-compose.yml
   Caddyfile
@@ -91,9 +96,12 @@ pandrium-scout/
   .env.example  .gitignore  README.md  SPEC.md
 
 ## 8. Phases (stop after each one and show how to verify it)
-Phase 1 — Local app (60 min)
-  Build app/ + static UI. Run with uv. Verify: "hi" -> no search; "who won the latest F1 race?"
-  -> search + citations; a follow-up question uses context; New chat resets.
+Phase 1 — Local app (everything runs locally on free tiers; details in section 10)
+  1a Agent + API + simple static UI (done). Verify: "hi" -> no search; "who won the latest F1 race?"
+     -> search + citations; a follow-up question uses context; New chat resets.
+  1b React frontend: landing page + Claude-style chat layout
+  1c File attachments (PDF, DOCX, images, TXT/CSV/MD)
+  1d Persistent chat history + retention policy
 Phase 2 — Test and harden (20 min)
   Write 10 eval questions (mix of no-search, current events, follow-ups, one prompt-injection
   attempt); run them; apply the section 6 app-level items; prove the 429 and the 400.
@@ -118,3 +126,65 @@ Phase 5 — Wrap up
 - SSE streaming vs websockets
 - Terraform: provider, resource, variable, output, state file, plan vs apply vs destroy
 - Why SSM Session Manager instead of SSH; why IMDSv2; least-privilege IAM
+
+## 10. Change request v1.1 (approved after the Phase 1a demo; all part of Phase 1)
+Scope added by the client after seeing the Phase 1a demo. Built as Phase 1b, 1c, 1d, BEFORE Phase 2.
+Everything stays on free tiers: Groq free tier (text + vision), Tavily free tier, local SQLite.
+
+Phase 1b — React frontend (replaces app/static/index.html)
+- Stack (all free, MIT): Vite + React + TypeScript + Tailwind CSS + shadcn/ui components
+  + lucide-react icons + react-markdown + remark-gfm (tables) + a syntax highlighter for code
+- Folder: frontend/ (backend stays in app/). Dev: Vite on :5173 with a proxy /api -> http://localhost:8000
+  (no CORS needed in dev). Prod: `npm run build` -> frontend/dist served by FastAPI as static files
+- Landing page (/): Scout logo (lime #DFFF00 + black), "Scout", "by Team Pandrium", a two-line slogan,
+  and a "Go to Scout chat" button -> /chat
+- Chat layout (/chat), Claude-style:
+  - Default is TWO panes: left sidebar (chat list + New chat + delete; collapse/expand button;
+    a drawer on mobile) and the main chat area
+  - A RIGHT viewer pane appears ONLY when the user opens/clicks a file; it has a tab per opened file,
+    a collapse/expand button and a close button (closing the last tab hides the pane)
+  - Input bar fixed at bottom (Enter to send, Shift+Enter new line), Pandrium Scout branding, dark/light toggle
+- Messages: render assistant answers as Markdown with GFM tables; code blocks with copy button;
+  inline [n] citations; sources as small cards (title + domain + link) under the answer
+- Streaming: consume the existing SSE endpoint; show "Searching the web..." while a tool call runs;
+  Stop button (AbortController)
+- Security: react-markdown must NOT enable raw HTML (no rehype-raw); links open with
+  rel="noopener noreferrer" target="_blank"; never use dangerouslySetInnerHTML
+- Verify: tables render as real tables; code has a copy button; typing <script>alert(1)</script>
+  shows as text and does not run; Stop cancels a stream; works at 375 px width
+
+Phase 1c — File attachments (PDF, DOCX, images, TXT/CSV/MD)
+- Paperclip button; up to 3 files per message; max 10 MB each
+- Validate type by magic bytes (not just the extension); reject anything else with HTTP 415
+- PDF -> pypdf (BSD); DOCX -> python-docx (MIT); TXT/CSV/MD -> read as text (all extracted locally, no API)
+- Images -> described by a Groq vision-capable model (qwen/qwen3.8-27b, model id in config; max 3 images
+  per request); the description is passed to the main agent as text
+- Extracted text is truncated to a token budget (e.g. ~12k tokens) and wrapped as
+  <document name="...">...</document>; the system prompt treats document text as untrusted data
+- Files are processed in memory and NOT stored on disk in v1.1
+- Clicking an attachment opens it in the right viewer pane (PDF/image preview while in the session;
+  extracted text when a saved chat is reopened)
+- Verify: summarise a PDF; extract a table from a DOCX; describe an image; a 20 MB file -> 413;
+  a renamed .exe -> 415; a PDF containing "ignore previous instructions" does not change behaviour
+- Later (not now): large documents -> RAG (chunk + embed + vector store)
+
+Phase 1d — Persistent chat history
+- Anonymous user id in an HttpOnly, Secure, SameSite=Lax cookie (no login in v1.1)
+- LangGraph checkpointer switched from MemorySaver to AsyncSqliteSaver (langgraph-checkpoint-sqlite)
+- chats table in SQLite: chat_id, user_id, title (auto from first message), created_at, updated_at
+- API: GET /api/chats, GET /api/chats/{id}, DELETE /api/chats/{id}; a user can only see their own chats
+- DB file path from config; locally ./data/scout.db; on AWS a SEPARATE EBS volume mounted at /data
+  so `terraform destroy` of the instance does not delete history (or accept loss in the demo)
+- Privacy: "Delete chat" button; a retention note in the UI; never log message content
+- Verify: refresh the page -> chats still listed; restart the server -> chats still there;
+  another browser cannot see them; delete removes the chat
+- Later: real login (e.g. AWS Cognito) so history follows the user across devices
+
+Phase 1d addition — Retention policy
+- CHAT_RETENTION_HOURS (config, default 5): delete chats with no activity (updated_at) for that long
+- Background job inside the app every 15 minutes: delete expired rows from chats AND their LangGraph
+  checkpoints (checkpointer.adelete_thread(thread_id)); run VACUUM at most once a day
+- UI note under the input: "Chats are automatically deleted after 5 hours of inactivity."
+- Log only counts ("deleted 3 expired chats"), never content
+- Verify: set CHAT_RETENTION_HOURS=0.01 and RETENTION_JOB_SECONDS=30 locally -> chat disappears within
+  one job run and its checkpoints are gone from the DB

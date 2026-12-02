@@ -4,3 +4,7 @@ __pycache__/
 *.tfstate*
 .terraform/
 *.tfvars
+data/
+node_modules/
+frontend/dist/
+tests/evals/results/

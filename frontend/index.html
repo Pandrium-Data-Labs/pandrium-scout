@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/scout-logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Scout by Team Pandrium: an AI agent that searches the web and cites its sources." />
+    <title>Scout · Pandrium</title>
+    <script>
+      // Apply the saved theme before React loads, so the page never flashes the wrong colours.
+      try {
+        const t = localStorage.getItem('scout-theme');
+        if (t !== 'light') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
