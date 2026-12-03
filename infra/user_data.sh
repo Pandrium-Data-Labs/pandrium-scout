@@ -18,7 +18,10 @@ PLUGINS=/usr/local/lib/docker/cli-plugins
 mkdir -p "$PLUGINS"
 curl -fsSL -o "$PLUGINS/docker-compose" \
   https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64
-BUILDX=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -m1 '"tag_name"' | cut -d'"' -f4)
+# Latest buildx tag: GitHub redirects /releases/latest -> /releases/tag/vX.Y.Z; keep the last part.
+# (No "curl | grep" pipe: grep stopping early breaks curl, and pipefail would abort the script.)
+BUILDX=$(curl -fsSLI -o /dev/null -w '%%{url_effective}' https://github.com/docker/buildx/releases/latest)
+BUILDX=$${BUILDX##*/}
 curl -fsSL -o "$PLUGINS/docker-buildx" \
   "https://github.com/docker/buildx/releases/download/$BUILDX/buildx-$BUILDX.linux-amd64"
 chmod +x "$PLUGINS"/*
