@@ -34,7 +34,7 @@ fi
 echo "== 2/5 Data volume -> /data"
 # On t3 (Nitro) the EBS volume appears as NVMe; its serial is the volume id without the dash.
 DEV="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$${VOLUME_ID//-/}"
-for _ in $(seq 1 60); do [ -e "$DEV" ] && break; sleep 5; done
+for _ in $(seq 1 180); do [ -e "$DEV" ] && break; sleep 5; done   # wait up to 15 min
 [ -e "$DEV" ] || { echo "data volume never attached"; exit 1; }
 blkid "$DEV" >/dev/null || mkfs.xfs -q "$DEV"   # format ONLY if blank: an existing volume keeps its chats
 UUID=$(blkid -s UUID -o value "$DEV")

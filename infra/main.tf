@@ -147,8 +147,9 @@ resource "aws_eip" "scout" {
 }
 
 locals {
+  # Our own name (deSEC: pandriumscout.dedyn.io, A record -> the Elastic IP), or as a fallback
   # 13.233.1.2 -> 13-233-1-2.sslip.io : free DNS that resolves back to that IP.
-  site_host = "${replace(aws_eip.scout.public_ip, ".", "-")}.sslip.io"
+  site_host = var.domain != "" ? var.domain : "${replace(aws_eip.scout.public_ip, ".", "-")}.sslip.io"
 }
 
 # ---------- Storage: chats live on their own volume ----------

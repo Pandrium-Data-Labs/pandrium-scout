@@ -5,6 +5,11 @@ output "url" {
   value       = "https://${local.site_host}"
 }
 
+output "elastic_ip" {
+  description = "Point your domain's A record here (deSEC)"
+  value       = aws_eip.scout.public_ip
+}
+
 output "instance_id" {
   value = aws_instance.scout.id
 }

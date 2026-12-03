@@ -25,6 +25,12 @@ variable "data_volume_gb" {
   default     = 2
 }
 
+variable "domain" {
+  description = "Public hostname (e.g. pandriumscout.dedyn.io) whose A record points at the Elastic IP. Empty = <ip-with-dashes>.sslip.io"
+  type        = string
+  default     = "pandriumscout.duckdns.org" # free DuckDNS name; deSEC's dedyn.io sign-ups were suspended
+}
+
 variable "repo_url" {
   description = "Public Git repo the instance clones at boot"
   type        = string
