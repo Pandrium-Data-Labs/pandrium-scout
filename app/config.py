@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     tavily_max_results: int = 5
     tavily_search_depth: str = "basic"
     search_snippet_chars: int = 500   # text kept per result (keeps prompts small for Groq's TPM limit)
+    # "Full" search = Tavily, capped per UTC day across ALL users (the monthly free plan is 1,000).
+    tavily_daily_limit: int = 50
+    # "Basic" search = our own SearXNG container, used when Tavily's daily/monthly budget is spent
+    # or Tavily fails. Empty = no fallback (search pauses instead). In Docker: http://searxng:8080
+    searxng_url: str = ""
+    searxng_timeout_seconds: float = 8
 
     # Attachments (processed in memory, never written to disk)
     max_files_per_message: int = 3
@@ -50,7 +56,9 @@ class Settings(BaseSettings):
     # --- Phase 2: guardrails (run on every request; plain code, no AI) ---
     rate_limit_messages: int = 5          # per client IP...
     rate_limit_window_seconds: int = 120  # ...per 2 minutes
-    daily_message_cap: int = 30           # across ALL users, per UTC day (protects free tiers)
+    # Across ALL users, per UTC day. 0 = no cap: Groq's free tier can't bill us (it just refuses
+    # when its own limit is hit), Tavily has its own daily budget, and per-IP limits stop abuse.
+    daily_message_cap: int = 0
     max_message_chars: int = 2000
     max_turns: int = 20                   # user messages per chat
     # Only these sites may call the API from a browser (CORS + Origin check).

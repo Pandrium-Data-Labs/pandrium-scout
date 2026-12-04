@@ -2,12 +2,14 @@
 
 - RateLimiter: N messages per window per client IP (sliding window, in memory)
 - SearchStatus: remembers when Tavily's monthly credits ran out, so the agent stops trying
+- SearchBudget: Tavily searches per UTC day across all users
+- search_mode(): "full" (Tavily) -> "basic" (our SearXNG) -> "off" (answer from own knowledge)
 """
 
 import math
 import time
 from collections import defaultdict, deque
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from app.config import settings
 
@@ -76,3 +78,46 @@ class SearchStatus:
 
 
 search_status = SearchStatus()
+
+
+class SearchBudget:
+    """Tavily ("full") searches per UTC day, shared by all users.
+
+    Counted in SQLite once main.py attaches the ChatStore (survives restarts); without one
+    (e.g. the evals) it falls back to an in-memory counter.
+    """
+
+    def __init__(self) -> None:
+        self.store = None
+        self._mem: dict[str, int] = {}
+
+    async def used(self) -> int:
+        day = utc_today()
+        return await self.store.search_count(day) if self.store else self._mem.get(day, 0)
+
+    async def take(self) -> bool:
+        """Use one Tavily search from today's budget; False if it's already spent."""
+        day, cap = utc_today(), settings.tavily_daily_limit
+        if self.store:
+            return await self.store.take_search_slot(day, cap)
+        if self._mem.get(day, 0) >= cap:
+            return False
+        self._mem[day] = self._mem.get(day, 0) + 1
+        return True
+
+
+search_budget = SearchBudget()
+
+
+async def search_mode() -> str:
+    """full = Tavily available today; basic = only SearXNG; off = no web search at all."""
+    if search_status.available and await search_budget.used() < settings.tavily_daily_limit:
+        return "full"
+    return "basic" if settings.searxng_url else "off"
+
+
+def full_search_resumes() -> date:
+    """When Tavily comes back: its monthly reset if credits ran out, else tomorrow (UTC)."""
+    if not search_status.available:
+        return search_status.paused_until
+    return datetime.now(timezone.utc).date() + timedelta(days=1)

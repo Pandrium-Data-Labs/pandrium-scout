@@ -23,7 +23,13 @@ CREATE TABLE IF NOT EXISTS daily_usage (
     day   TEXT PRIMARY KEY,   -- UTC date, e.g. 2026-12-03
     count INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS daily_searches (   -- Tavily ("full") searches per UTC day
+    day   TEXT PRIMARY KEY,
+    count INTEGER NOT NULL
+);
 """
+
+COUNTERS = {"daily_usage", "daily_searches"}  # the only tables _take/_count may touch
 
 
 class ChatStore:
@@ -76,19 +82,33 @@ class ChatStore:
         cur = await self.conn.execute("SELECT chat_id FROM chats WHERE updated_at < ?", (cutoff,))
         return [r["chat_id"] for r in await cur.fetchall()]
 
-    async def take_daily_slot(self, day: str, cap: int) -> bool:
-        """Atomically count one message for `day`; False if the cap is already reached."""
-        await self.conn.execute("INSERT OR IGNORE INTO daily_usage (day, count) VALUES (?, 0)", (day,))
+    async def _take(self, table: str, day: str, cap: int) -> bool:
+        """Atomically count one use for `day`; False if the cap is already reached."""
+        assert table in COUNTERS
+        await self.conn.execute(f"INSERT OR IGNORE INTO {table} (day, count) VALUES (?, 0)", (day,))
         cur = await self.conn.execute(
-            "UPDATE daily_usage SET count = count + 1 WHERE day = ? AND count < ?", (day, cap)
+            f"UPDATE {table} SET count = count + 1 WHERE day = ? AND count < ?", (day, cap)
         )
         await self.conn.commit()
         return cur.rowcount == 1
 
-    async def daily_count(self, day: str) -> int:
-        cur = await self.conn.execute("SELECT count FROM daily_usage WHERE day = ?", (day,))
+    async def _count(self, table: str, day: str) -> int:
+        assert table in COUNTERS
+        cur = await self.conn.execute(f"SELECT count FROM {table} WHERE day = ?", (day,))
         row = await cur.fetchone()
         return row["count"] if row else 0
+
+    async def take_daily_slot(self, day: str, cap: int) -> bool:
+        return await self._take("daily_usage", day, cap)
+
+    async def daily_count(self, day: str) -> int:
+        return await self._count("daily_usage", day)
+
+    async def take_search_slot(self, day: str, cap: int) -> bool:
+        return await self._take("daily_searches", day, cap)
+
+    async def search_count(self, day: str) -> int:
+        return await self._count("daily_searches", day)
 
     async def vacuum(self) -> None:
         await self.conn.execute("VACUUM")

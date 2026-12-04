@@ -1,0 +1,26 @@
+# SearXNG: Scout's free "basic search" fallback (used when Tavily's daily/monthly budget is spent).
+# It runs as a container next to the app and is NEVER exposed to the internet: no published port,
+# not routed by Caddy. Only the app reaches it, over Docker's private network (http://searxng:8080).
+use_default_settings:
+  engines:
+    remove:               # niche engines that fail to start without extra config; not needed
+      - wikidata
+      - openstreetmap
+      - torch
+      - ahmia             # Tor search
+      - wikipedia         # needs general.contact_url (sent to Wikipedia); add one to re-enable
+
+server:
+  secret_key: "overridden-by-the-SEARXNG_SECRET-env-var"
+  limiter: false          # bot protection is for public instances; only our app calls this one
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json                # Scout reads results through the JSON API
+
+outgoing:
+  request_timeout: 3.0    # per upstream engine; slow engines are skipped, not waited for

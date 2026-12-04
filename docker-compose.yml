@@ -16,6 +16,7 @@ services:
     env_file: .env
     environment:
       DB_PATH: /data/scout.db
+      SEARXNG_URL: http://searxng:8080   # basic-search fallback (service below)
       # Browsers reach us through Caddy on port 80 now, so that's "our own site".
       ALLOWED_ORIGINS: '["http://localhost", "http://127.0.0.1"]'
     volumes:
@@ -27,6 +28,22 @@ services:
     tmpfs:
       - /tmp
     cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # Free fallback search engine (metasearch: asks Google/Bing/DuckDuckGo/... for us).
+  # Private like the app: no published port, and Caddy doesn't route to it.
+  searxng:
+    image: searxng/searxng:latest
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-local-dev-only-not-secret}   # random value on AWS (user_data)
+    volumes:
+      - ./searxng:/etc/searxng       # our settings.yml (JSON API on, limiter off)
+    expose:
+      - "8080"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID] # its entrypoint drops from root to the "searxng" user
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped

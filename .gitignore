@@ -9,3 +9,8 @@ node_modules/
 frontend/dist/
 tests/evals/results/
 infra/tfplan
+RESUME_NOTES.md
+
+# SearXNG writes extra files next to its config; only settings.yml is ours
+searxng/*
+!searxng/settings.yml

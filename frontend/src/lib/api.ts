@@ -44,10 +44,11 @@ async function errorMessage(res: Response): Promise<string> {
 }
 
 export interface AppStatus {
+  search_mode: 'full' | 'basic' | 'off'   // Tavily / our SearXNG fallback / no web search
   search_available: boolean
   search_resumes: string | null
   daily_cap: number
-  daily_remaining: number
+  daily_remaining: number | null   // null = no daily cap
   max_message_chars: number
 }
 

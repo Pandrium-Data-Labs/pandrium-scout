@@ -22,7 +22,7 @@ from app.agent import build_graph, build_user_message, count_user_turns, load_hi
 from app.config import settings
 from app.db import ChatStore
 from app.files import process_uploads
-from app.limits import RateLimiter, search_status, utc_today
+from app.limits import RateLimiter, full_search_resumes, search_budget, search_mode, utc_today
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("pandrium_scout")
@@ -57,6 +57,7 @@ async def retention_loop(app: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.store = await ChatStore.open(settings.db_path)
+    search_budget.store = app.state.store   # count Tavily searches per day in SQLite
     # The checkpointer gets its own connection to the same SQLite file.
     cp_conn = await aiosqlite.connect(settings.db_path)
     app.state.checkpointer = AsyncSqliteSaver(cp_conn)
@@ -161,7 +162,9 @@ async def chat(
         raise HTTPException(400, f"This chat has reached {settings.max_turns} messages. "
                                  "Please start a new chat.")
 
-    if not await store.take_daily_slot(utc_today(), settings.daily_message_cap):  # 429
+    # 0 = no shared daily cap: we still COUNT messages (for stats), but never refuse.
+    cap = settings.daily_message_cap or 10**9
+    if not await store.take_daily_slot(utc_today(), cap):  # 429
         raise HTTPException(
             429, "Scout has reached today's message limit (free tier). "
                  "It resets at midnight UTC (5:30 AM IST). Please come back then.",
@@ -287,13 +290,15 @@ async def delete_chat(request: Request, chat_id: str):
 
 @app.get("/api/status")
 async def status(request: Request):
-    """Lets the UI show banners: web search paused, daily limit reached."""
+    """Lets the UI show banners: basic search / search paused, daily limit reached."""
     used = await request.app.state.store.daily_count(utc_today())
+    mode = await search_mode()
     return {
-        "search_available": search_status.available,
-        "search_resumes": search_status.paused_until.isoformat() if search_status.paused_until else None,
-        "daily_cap": settings.daily_message_cap,
-        "daily_remaining": max(0, settings.daily_message_cap - used),
+        "search_mode": mode,                    # full | basic | off
+        "search_available": mode != "off",
+        "search_resumes": None if mode == "full" else full_search_resumes().isoformat(),
+        "daily_cap": settings.daily_message_cap,  # 0 = no cap
+        "daily_remaining": max(0, settings.daily_message_cap - used) if settings.daily_message_cap else None,
         "max_message_chars": settings.max_message_chars,
     }
 

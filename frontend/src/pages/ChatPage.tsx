@@ -29,6 +29,14 @@ interface ViewerState {
 }
 const NO_VIEWER: ViewerState = { ids: [], active: '', collapsed: false }
 
+/** "at midnight UTC (5:30 AM IST)" if search comes back tomorrow, else "on 1 January". */
+function resumeText(isoDate: string | null): string {
+  if (!isoDate) return 'soon'
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  if (isoDate === tomorrow) return 'at midnight UTC (5:30 AM IST)'
+  return 'on ' + new Date(isoDate + 'T00:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 export default function ChatPage() {
   const { chatId } = useParams()
   const navigate = useNavigate()
@@ -297,12 +305,14 @@ export default function ChatPage() {
           )}
         </div>
 
-        {status && (!status.search_available || status.daily_remaining === 0) && (
+        {status && (status.search_mode !== 'full' || status.daily_remaining === 0) && (
           <div className="mx-auto mb-2 w-full max-w-3xl px-3 sm:px-4">
             <p role="status" className="rounded-xl border bg-muted/60 px-4 py-2 text-center text-sm text-muted-foreground">
               {status.daily_remaining === 0
                 ? "Scout has reached today's message limit (free tier). It resets at midnight UTC (5:30 AM IST)."
-                : `Web search is paused until ${new Date(status.search_resumes!).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}. Scout can still answer from what it knows and read your files.`}
+                : status.search_mode === 'basic'
+                  ? `Premium search has clocked out for the day, so Scout is running on basic search. Answers may be a little lighter on detail. Full search is back ${resumeText(status.search_resumes)}.`
+                  : `Web search is taking a breather until ${resumeText(status.search_resumes).replace(/^(at|on) /, '')}. Scout can still answer from what it knows and read your files.`}
             </p>
           </div>
         )}
