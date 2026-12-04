@@ -8,6 +8,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
 import groq
@@ -92,6 +93,17 @@ def check_origin(request: Request) -> None:
         raise HTTPException(403, "Requests from this site are not allowed.")
 
 
+def safe_timezone(name: str) -> str:
+    """The browser's IANA timezone if it's a real one (e.g. "Asia/Kolkata"), else "UTC"."""
+    if name and len(name) <= 64:
+        try:
+            ZoneInfo(name)
+            return name
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return "UTC"
+
+
 def client_ip(request: Request) -> str:
     # Behind Caddy (Phase 4), uvicorn's --proxy-headers puts the real visitor IP here.
     return request.client.host if request.client else "unknown"
@@ -132,6 +144,7 @@ async def chat(
     thread_id: str = Form(...),
     message: str = Form(""),
     files: list[UploadFile] = File(default=[]),
+    tz: str = Form(""),          # the browser's timezone, e.g. "Asia/Kolkata"
 ):
     # Guardrails, cheapest first. All run BEFORE any AI call, and before streaming starts,
     # so each failure gets a real HTTP status code.
@@ -179,7 +192,10 @@ async def chat(
         await store.create(thread_id, uid, title)
 
     # thread_id selects which saved conversation (checkpoint) to continue.
-    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": settings.recursion_limit}
+    config = {
+        "configurable": {"thread_id": thread_id, "tz": safe_timezone(tz)},
+        "recursion_limit": settings.recursion_limit,
+    }
     await repair_interrupted_run(graph, config)
 
     async def stream_answer():

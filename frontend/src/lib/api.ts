@@ -84,6 +84,8 @@ export async function streamChat(
   const form = new FormData()
   form.append('thread_id', args.threadId)
   form.append('message', args.message)
+  // The user's timezone (e.g. "Asia/Kolkata"), so Scout knows their local date and time.
+  form.append('tz', Intl.DateTimeFormat().resolvedOptions().timeZone ?? '')
   for (const f of args.files) form.append('files', f)
 
   const res = await fetch('/api/chat', { method: 'POST', body: form, signal })
