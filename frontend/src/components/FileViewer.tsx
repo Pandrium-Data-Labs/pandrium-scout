@@ -1,4 +1,4 @@
-import { Loader2, PanelRightClose, PanelRightOpen, X } from 'lucide-react'
+import { ExternalLink, Loader2, PanelRightClose, PanelRightOpen, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { FileIcon } from '@/components/FileIcon'
@@ -53,8 +53,8 @@ export function FileViewer({ tabs, activeId, collapsed, onActivate, onCloseTab, 
             <div
               key={t.id}
               className={cn(
-                'flex max-w-48 shrink-0 items-center rounded-md text-sm',
-                t.id === active.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:bg-muted',
+                'flex max-w-48 shrink-0 items-center rounded-md text-sm transition-colors',
+                t.id === active.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               <button
@@ -70,7 +70,7 @@ export function FileViewer({ tabs, activeId, collapsed, onActivate, onCloseTab, 
               <button
                 type="button"
                 onClick={() => onCloseTab(t.id)}
-                className="m-0.5 rounded p-0.5 hover:bg-muted"
+                className="m-0.5 rounded p-1.5 transition-colors hover:bg-muted hover:text-destructive md:p-0.5"
                 aria-label={`Close ${t.name}`}
               >
                 <X className="size-3" />
@@ -97,17 +97,28 @@ function FileBody({ file }: { file: AttachmentView }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {canPreview && (
-        <div className="flex gap-1 border-b px-3 py-1.5 text-xs">
+        <div className="flex items-center gap-1 border-b px-3 py-1.5 text-xs">
           {(['preview', 'text'] as const).map(m => (
             <button
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className={cn('rounded px-2 py-0.5', mode === m ? 'bg-muted font-medium' : 'text-muted-foreground hover:bg-muted')}
+              className={cn('rounded px-2 py-1.5 md:py-0.5', mode === m ? 'bg-muted font-medium' : 'text-muted-foreground hover:bg-muted')}
             >
               {m === 'preview' ? 'Preview' : file.kind === 'image' ? 'What Scout sees' : 'Extracted text'}
             </button>
           ))}
+          {/* Phone browsers (iPhone especially) can't scroll a PDF inside a frame: offer the native viewer */}
+          {file.kind === 'pdf' && file.url && (
+            <a
+              href={file.url}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto flex items-center gap-1 rounded px-2 py-1.5 text-muted-foreground hover:bg-muted md:py-0.5"
+            >
+              Open <ExternalLink className="size-3" />
+            </a>
+          )}
         </div>
       )}
 

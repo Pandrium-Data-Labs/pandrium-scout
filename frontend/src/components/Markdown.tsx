@@ -67,8 +67,10 @@ const components: Components = {
     )
   },
   table: ({ children }) => (
-    <div className="my-3 overflow-x-auto rounded-lg border">
-      <table className="w-full border-collapse text-sm">{children}</table>
+    // Fits the screen when it can (min-w-full); otherwise keeps clean columns (w-max) and scrolls
+    // sideways inside this box, so the page itself never overflows on a phone.
+    <div className="my-3 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border">
+      <table className="w-max min-w-full border-collapse text-[13px] sm:text-sm">{children}</table>
     </div>
   ),
 }

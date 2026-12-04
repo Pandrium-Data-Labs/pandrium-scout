@@ -1,9 +1,11 @@
 import { MessageSquare, Moon, PanelLeftClose, Plus, Sun, Trash2 } from 'lucide-react'
 
+import { BetaBadge } from '@/components/BetaBadge'
 import { Button } from '@/components/ui/button'
 import type { ChatSummary } from '@/lib/api'
 import type { Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { APP_VERSION } from '@/version'
 
 interface Props {
   chats: ChatSummary[]
@@ -27,9 +29,12 @@ export function Sidebar({ chats, activeId, onSelect, onNew, onDelete, onCollapse
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between gap-2 px-3 py-3">
-        <a href="/" className="flex items-center gap-1.5">
-          <img src="/scout-logo.svg" alt="" className="size-7 rounded-md" />
-          <span className="font-display text-lg font-bold">Scout</span>
+        <a href="/" className="flex flex-col">
+          <span className="flex items-center gap-1.5">
+            <img src="/scout-logo.svg" alt="" className="size-7 rounded-md" />
+            <span className="font-display text-lg leading-none font-bold">Scout</span>
+          </span>
+          <BetaBadge className="-mt-1 self-end text-[10px]" />
         </a>
         {onCollapse && (
           <Button variant="ghost" size="icon-sm" onClick={onCollapse} aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -54,7 +59,7 @@ export function Sidebar({ chats, activeId, onSelect, onNew, onDelete, onCollapse
                 type="button"
                 onClick={() => onSelect(c.id)}
                 className={cn(
-                  'flex w-full items-start gap-2 rounded-md px-2 py-2 pr-8 text-left text-sm hover:bg-sidebar-accent',
+                  'flex w-full items-start gap-2 rounded-md px-2 py-2.5 pr-9 text-left text-sm transition-colors hover:bg-sidebar-accent md:py-2',
                   c.id === activeId && 'bg-sidebar-accent font-medium',
                 )}
               >
@@ -69,7 +74,8 @@ export function Sidebar({ chats, activeId, onSelect, onNew, onDelete, onCollapse
                 onClick={() => {
                   if (confirm(`Delete "${c.title}"? This cannot be undone.`)) onDelete(c.id)
                 }}
-                className="absolute top-2 right-1.5 rounded p-1 text-muted-foreground opacity-0 hover:bg-background hover:text-destructive focus:opacity-100 group-hover/item:opacity-100"
+                // Hover-to-reveal on desktop; always visible on touch screens (they have no hover)
+                className="absolute top-1.5 right-1 rounded p-1.5 text-muted-foreground opacity-0 hover:bg-background hover:text-destructive focus:opacity-100 group-hover/item:opacity-100 [@media(hover:none)]:opacity-100"
                 aria-label={`Delete chat ${c.title}`}
                 title="Delete chat"
               >
@@ -81,7 +87,10 @@ export function Sidebar({ chats, activeId, onSelect, onNew, onDelete, onCollapse
       </nav>
 
       <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
-        <span>by Team Pandrium</span>
+        <span>
+          by Team Pandrium
+          <span className="ml-1.5 font-mono text-[11px] opacity-70">{APP_VERSION}</span>
+        </span>
         <Button variant="ghost" size="icon-sm" onClick={onToggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
           {theme === 'dark' ? <Sun /> : <Moon />}
         </Button>

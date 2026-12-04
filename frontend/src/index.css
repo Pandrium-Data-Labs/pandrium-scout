@@ -175,8 +175,31 @@
 .markdown code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 .markdown th, .markdown td { border-bottom: 1px solid var(--border); padding: 0.45em 0.75em; text-align: left; vertical-align: top; }
 .markdown th { background: var(--muted); font-weight: 600; }
+/* Tables on phones: never split words mid-word (the chat's overflow-wrap:anywhere is for long URLs).
+   Cells wrap only at spaces, headers stay on one line, and a wide table scrolls sideways in its box. */
+.markdown table { overflow-wrap: normal; word-break: normal; }
+.markdown th { white-space: nowrap; }
+.markdown td { min-width: 7rem; max-width: 22rem; }
+.markdown td:first-child { font-weight: 500; }
+@media (max-width: 640px) {
+  .markdown th, .markdown td { padding: 0.4em 0.6em; }
+  .markdown td { min-width: 6rem; }
+}
 .markdown tr:last-child td { border-bottom: 0; }
 
 /* Typography polish */
 html { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+
+/* Hand cursor on everything clickable. Tailwind v4 resets buttons to the default arrow, so we
+   restore it for buttons, links, tabs and the file picker (disabled buttons keep the arrow). */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], a[href],
+  summary, select, label[for], input[type="file"], input[type="checkbox"], input[type="radio"] {
+    cursor: pointer;
+  }
+}
+
+/* Mobile polish: no font inflation on rotate, no grey tap flash, no rubber-band bounce of the whole page */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.035em; }

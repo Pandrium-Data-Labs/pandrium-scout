@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@/components/FileIcon'
 import { Button } from '@/components/ui/button'
 import { ACCEPT, MAX_FILE_MB, MAX_FILES, kindFromName } from '@/lib/api'
+import { isTouch } from '@/lib/device'
 
 interface Props {
   busy: boolean
@@ -28,8 +29,9 @@ export function Composer({ busy, retentionHours, maxChars, onSend, onStop }: Pro
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [text])
 
+  // Re-focus after an answer on desktop. Not on phones: focusing pops the keyboard over the answer.
   useEffect(() => {
-    if (!busy) textareaRef.current?.focus()
+    if (!busy && !isTouch()) textareaRef.current?.focus()
   }, [busy])
 
   function addFiles(list: FileList | null) {
@@ -54,18 +56,18 @@ export function Composer({ busy, retentionHours, maxChars, onSend, onStop }: Pro
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-3 pb-3 sm:px-4">
+    <div className="mx-auto w-full max-w-3xl px-2 pb-2 sm:px-4 sm:pb-3">
       <div className="rounded-2xl border bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring/40">
         {files.length > 0 && (
           <ul className="flex flex-wrap gap-2 px-3 pt-3">
             {files.map((f, i) => (
-              <li key={`${f.name}-${i}`} className="flex max-w-56 items-center gap-1.5 rounded-lg border bg-muted/60 py-1 pr-1 pl-2 text-xs">
+              <li key={`${f.name}-${i}`} className="flex max-w-full items-center gap-1.5 rounded-lg border bg-muted/60 py-1 pr-1 pl-2 text-xs sm:max-w-56">
                 <FileIcon kind={kindFromName(f.name)} className="size-3.5 shrink-0" />
                 <span className="truncate">{f.name}</span>
                 <button
                   type="button"
                   onClick={() => setFiles(files.filter((_, j) => j !== i))}
-                  className="rounded p-0.5 hover:bg-background"
+                  className="rounded p-1.5 transition-colors hover:bg-background hover:text-destructive sm:p-0.5"
                   aria-label={`Remove ${f.name}`}
                 >
                   <X className="size-3" />
@@ -80,7 +82,8 @@ export function Composer({ busy, retentionHours, maxChars, onSend, onStop }: Pro
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            // Desktop: Enter sends, Shift+Enter = new line. Phones: Enter = new line, the button sends.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !isTouch()) {
               e.preventDefault()
               submit()
             }
@@ -88,7 +91,8 @@ export function Composer({ busy, retentionHours, maxChars, onSend, onStop }: Pro
           placeholder="Ask Scout anything…"
           rows={1}
           aria-label="Message"
-          className="block max-h-50 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] outline-none placeholder:text-muted-foreground"
+          // 16px on phones: iOS Safari zooms the whole page into any input smaller than that
+          className="block max-h-40 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none placeholder:text-muted-foreground sm:max-h-50 sm:text-[15px]"
         />
 
         <div className="flex items-center justify-between px-2 pb-2">
@@ -141,7 +145,12 @@ export function Composer({ busy, retentionHours, maxChars, onSend, onStop }: Pro
             {tooLong && ' (too long to send)'}
           </span>
         ) : (
-          <>Chats are automatically deleted after {retentionHours} hours of inactivity. Scout can make mistakes; check the sources.</>
+          <>
+            <span className="sm:hidden">Chats auto-delete after {retentionHours}h. Check the sources.</span>
+            <span className="hidden sm:inline">
+              Chats are automatically deleted after {retentionHours} hours of inactivity. Scout can make mistakes; check the sources.
+            </span>
+          </>
         )}
       </p>
     </div>

@@ -21,7 +21,7 @@ export function MessageView({ message, onOpenFile }: Props) {
                 key={a.id}
                 type="button"
                 onClick={() => onOpenFile(a)}
-                className="flex max-w-60 items-center gap-2 rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-muted"
+                className="flex max-w-60 items-center gap-2 rounded-xl border bg-card px-3 py-2 text-left text-sm transition-colors hover:border-foreground/25 hover:bg-muted"
                 title={`Open ${a.name}`}
               >
                 <FileIcon kind={a.kind} className="size-4 shrink-0 text-muted-foreground" />
@@ -82,7 +82,7 @@ export function MessageView({ message, onOpenFile }: Props) {
                     href={s.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-full items-start gap-2 rounded-lg border bg-card p-2.5 text-sm hover:bg-muted"
+                    className="flex h-full items-start gap-2 rounded-lg border bg-card p-2.5 text-sm transition-colors hover:border-foreground/25 hover:bg-muted"
                   >
                     <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded bg-brand text-[11px] font-semibold text-brand-foreground">
                       {s.n}

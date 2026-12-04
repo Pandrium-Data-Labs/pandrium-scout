@@ -2,6 +2,7 @@ import { Menu, PanelLeftOpen, SquarePen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
+import { BetaBadge } from '@/components/BetaBadge'
 import { Composer } from '@/components/Composer'
 import { FileViewer } from '@/components/FileViewer'
 import { MessageView } from '@/components/MessageView'
@@ -13,6 +14,7 @@ import {
   type AppStatus, type AttachmentView, type ChatMessage, type ChatSummary,
 } from '@/lib/api'
 import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 
 const uid = () => crypto.randomUUID()
 
@@ -235,7 +237,8 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-svh overflow-hidden">
+    // h-dvh = the *visible* screen height: follows mobile browser bars and the on-screen keyboard
+    <div className="flex h-dvh overflow-hidden">
       {/* Left pane: fixed column on desktop (collapsible), drawer on mobile */}
       {leftOpen && (
         <aside className="hidden w-64 shrink-0 border-r md:block">
@@ -265,7 +268,12 @@ export default function ChatPage() {
               </Button>
             </>
           )}
-          <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium">{title}</h1>
+          {/* Brand when the sidebar (which shows it) is hidden: always on phones, collapsed on desktop */}
+          <span className={cn('shrink-0 flex-col pl-1 leading-none', leftOpen ? 'flex md:hidden' : 'flex')}>
+            <span className="font-display text-base leading-none font-bold">Scout</span>
+            <BetaBadge className="mt-0.5 self-end text-[10px]" />
+          </span>
+          <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium text-muted-foreground">{title}</h1>
           <Button variant="ghost" size="icon" className="md:hidden" onClick={newChat} aria-label="New chat">
             <SquarePen />
           </Button>
@@ -277,12 +285,12 @@ export default function ChatPage() {
             const el = e.currentTarget
             atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           }}
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         >
           {messages.length === 0 && !loading ? (
-            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 pb-10 text-center">
-              <img src="/scout-logo.svg" alt="" className="size-16 rounded-2xl" />
-              <h2 className="mt-5 font-display text-3xl font-semibold">What are we scouting today?</h2>
+            <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-4 py-6 text-center">
+              <img src="/scout-logo.svg" alt="" className="size-12 rounded-2xl sm:size-16" />
+              <h2 className="mt-4 font-display text-2xl font-semibold text-balance sm:mt-5 sm:text-3xl">What are we scouting today?</h2>
               <p className="mt-1 text-sm text-muted-foreground">Ask a question, or attach a PDF, Word file or image.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map(s => (
@@ -290,7 +298,7 @@ export default function ChatPage() {
                     key={s}
                     type="button"
                     onClick={() => send(s, [])}
-                    className="rounded-full border bg-card px-3.5 py-1.5 text-sm hover:bg-muted"
+                    className="rounded-full border bg-card px-3.5 py-2 text-sm transition-colors hover:border-foreground/25 hover:bg-muted sm:py-1.5"
                   >
                     {s}
                   </button>
@@ -298,7 +306,7 @@ export default function ChatPage() {
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-3xl space-y-8 px-4 py-6">
+            <div className="mx-auto max-w-3xl space-y-6 px-3 py-4 sm:space-y-8 sm:px-4 sm:py-6">
               {loading && <p className="text-sm text-muted-foreground">Loading chat…</p>}
               {messages.map(m => <MessageView key={m.id} message={m} onOpenFile={openFile} />)}
             </div>
@@ -307,7 +315,7 @@ export default function ChatPage() {
 
         {status && (status.search_mode !== 'full' || status.daily_remaining === 0) && (
           <div className="mx-auto mb-2 w-full max-w-3xl px-3 sm:px-4">
-            <p role="status" className="rounded-xl border bg-muted/60 px-4 py-2 text-center text-sm text-muted-foreground">
+            <p role="status" className="rounded-xl border bg-muted/60 px-3 py-2 text-center text-xs text-pretty text-muted-foreground sm:px-4 sm:text-sm">
               {status.daily_remaining === 0
                 ? "Scout has reached today's message limit (free tier). It resets at midnight UTC (5:30 AM IST)."
                 : status.search_mode === 'basic'
